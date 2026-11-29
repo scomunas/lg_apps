@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TDT Lledoner</title>
+  <!-- Google Classic Fonts: Roboto -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="tv-app" id="app-view">
+    <!-- Top Header Bar -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand-badge">TDT</div>
+        <h1 class="brand-title">TDT Lledoner</h1>
+      </div>
+
+      <div class="header-right">
+        <!-- Find / Search Control -->
+        <div class="search-widget" id="search-widget">
+          <button class="find-btn focusable" id="btn-find" tabindex="0" title="Buscar canal">
+            <span class="find-icon">🔍</span>
+            <span class="find-label">Buscar</span>
+          </button>
+          <div class="search-box" id="search-box" style="display: none;">
+            <span class="search-box-icon">🔍</span>
+            <input type="text" class="search-input" id="search-input" placeholder="Buscar canal..." tabindex="0" autocomplete="off" />
+            <button class="search-action-btn" id="btn-search-clear" title="Borrar texto" tabindex="0">✕</button>
+            <button class="search-action-btn search-close-btn" id="btn-search-close" title="Cerrar" tabindex="0">Listo</button>
+          </div>
+        </div>
+
+        <span class="channel-count-badge" id="channel-count">0 canales</span>
+
+        <!-- Config Button -->
+        <button class="config-btn focusable" id="btn-config" tabindex="0" title="Configuración de listas de canales">
+          <span class="config-icon">⚙</span>
+          <span class="config-label">Listas</span>
+        </button>
+
+        <!-- Dev Mode Session Badge -->
+        <button class="devmode-badge focusable" id="btn-devmode" tabindex="0" title="Sesión Developer Mode (Pulsa OK para detalles o renovar)">
+          <span class="devmode-dot" id="devmode-dot"></span>
+          <span class="devmode-text" id="devmode-text">Dev: ...</span>
+        </button>
+
+        <div class="clock" id="clock">--:--</div>
+      </div>
+    </header>
+
+    <!-- Dedicated Categories Filter Row with Nav Controls -->
+    <section class="filters-row">
+      <button class="filter-nav-btn" id="btn-cat-prev" aria-label="Filtro anterior" tabindex="-1">
+        <span>◄</span>
+      </button>
+
+      <div class="categories-scroll-wrapper" id="categories-scroll-wrapper">
+        <nav class="categories-bar" id="categories-bar">
+          <!-- Category pills rendered dynamically -->
+        </nav>
+      </div>
+
+      <button class="filter-nav-btn" id="btn-cat-next" aria-label="Siguiente filtro" tabindex="-1">
+        <span>►</span>
+      </button>
+    </section>
+
+    <!-- Main Content Area -->
+    <main class="main-body">
+      <!-- Loading / Charging Indicator Overlay -->
+      <div class="status-overlay" id="loading-state">
+        <div class="charging-box">
+          <div class="charging-clock-icon">⏳</div>
+          <div class="spinner"></div>
+          <h2 class="status-title" id="loading-title">Cargando canales...</h2>
+          <p class="status-sub" id="loading-sub">Procesando lista de TDT</p>
+        </div>
+      </div>
+
+      <!-- Channel Grid -->
+      <div class="channels-grid" id="channels-grid" tabindex="0">
+        <!-- Channel Cards rendered dynamically -->
+      </div>
+    </main>
+
+    <!-- Bottom Remote Control Helper Bar -->
+    <footer class="app-footer">
+      <div class="control-tip">
+        <span class="key-pill">◄ ► ▲ ▼</span>
+        <span class="tip-label">Navegar canales y filtros</span>
+      </div>
+      <div class="control-tip">
+        <span class="key-pill">OK</span>
+        <span class="tip-label">Abrir emisión</span>
+      </div>
+      <div class="control-tip">
+        <span class="key-pill">Atrás</span>
+        <span class="tip-label">Filtro 'Todos' / Salir</span>
+      </div>
+    <!-- Config / Playlists Modal -->
+    <div class="config-modal-overlay" id="config-modal" style="display: none;">
+      <div class="config-modal-box">
+        <div class="config-modal-header">
+          <span class="config-modal-icon">⚙</span>
+          <h2 class="config-modal-title">Listas de canales</h2>
+        </div>
+
+        <!-- Playlist List -->
+        <div class="config-playlist-list" id="config-playlist-list">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Add New Playlist Form -->
+        <div class="config-add-section">
+          <div class="config-add-row">
+            <input type="text" class="config-input" id="config-new-name" placeholder="Nombre de la lista" autocomplete="off" />
+            <input type="text" class="config-input config-input-url" id="config-new-url" placeholder="URL de la lista (.m3u)" autocomplete="off" />
+          </div>
+          <div class="config-add-actions">
+            <button class="player-btn config-btn-action focusable" id="btn-config-add">➕ Añadir lista</button>
+          </div>
+        </div>
+
+        <div class="config-modal-footer">
+          <p class="config-hint">La lista marcada con ★ es la activa. Pulsa <strong>Cargar</strong> en cualquier lista para activarla.</p>
+          <button class="player-btn focusable" id="btn-config-close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dev Mode Session Modal -->
+    <div class="devmode-modal-overlay" id="devmode-modal" style="display: none;">
+      <div class="devmode-modal-box">
+        <div class="devmode-modal-header">
+          <span class="devmode-modal-icon">⏳</span>
+          <h2 class="devmode-modal-title">Sesión Developer Mode</h2>
+        </div>
+        <div class="devmode-modal-body">
+          <div class="devmode-time-display">
+            <span class="devmode-time-label">Tiempo restante:</span>
+            <span class="devmode-time-value" id="modal-dev-time">Consultando...</span>
+          </div>
+          <p class="devmode-sub-info">
+            La app comprueba y renueva esta sesión automáticamente cada vez que la abres si quedan menos de 200 horas.
+          </p>
+        </div>
+        <div class="devmode-modal-actions">
+          <button class="player-btn focusable" id="btn-dev-renew">Renovar ahora a 1000h</button>
+          <button class="player-btn focusable" id="btn-dev-close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Video Player View -->
+  <div class="player-overlay" id="player-view" style="display: none;">
+    <video id="tv-video" class="tv-video" playsinline tabindex="-1"></video>
+
+    <!-- Video Buffering Spinner -->
+    <div class="player-buffering" id="player-buffering" style="display: none;">
+      <div class="spinner player-spinner"></div>
+      <div class="buffering-text" id="buffering-text">Conectando y precargando buffer...</div>
+    </div>
+
+    <!-- Video Error Overlay -->
+    <div class="player-error" id="player-error" style="display: none;">
+      <div class="error-icon">⚠️</div>
+      <h2 class="error-title">No se pudo reproducir este stream</h2>
+      <p class="error-sub" id="error-message">Error de conexión con la señal en directo</p>
+      <div class="error-actions">
+        <button class="player-btn player-focusable" id="btn-error-retry">Reintentar</button>
+        <button class="player-btn player-focusable" id="btn-error-next">Siguiente canal</button>
+        <button class="player-btn player-focusable" id="btn-error-back">Volver a lista</button>
+      </div>
+    </div>
+
+    <!-- On-Screen Video Controls -->
+    <div class="player-controls-container" id="player-controls">
+      <!-- Player Top Bar -->
+      <div class="player-top-bar">
+        <button class="player-back-btn player-focusable" id="btn-player-back" tabindex="0">
+          <span class="back-arrow">◄</span>
+          <span>Volver</span>
+        </button>
+
+        <div class="player-channel-meta">
+          <div class="player-logo-wrap" id="player-logo-wrap">
+            <img id="player-channel-logo" class="player-channel-logo" alt="">
+          </div>
+          <div class="player-title-col">
+            <h1 class="player-channel-title" id="player-channel-name">Canal</h1>
+            <div class="player-badges">
+              <span class="live-pill">● EN DIRECTO</span>
+              <span class="player-category-pill" id="player-category">General</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-clock" id="player-clock">--:--</div>
+      </div>
+
+      <!-- Player Bottom Bar Controls -->
+      <div class="player-bottom-bar">
+        <div class="player-controls-left">
+          <button class="player-ctrl-btn player-focusable" id="btn-player-prev" title="Canal anterior" tabindex="0">
+            <span class="ctrl-icon">⏮</span>
+            <span class="ctrl-label">Anterior</span>
+          </button>
+
+          <button class="player-ctrl-btn player-focusable" id="btn-player-toggle" title="Pausar / Reanudar" tabindex="0">
+            <span class="ctrl-icon" id="icon-player-play">⏸</span>
+            <span class="ctrl-label" id="label-player-play">Pausar</span>
+          </button>
+
+          <button class="player-ctrl-btn player-focusable" id="btn-player-next" title="Siguiente canal" tabindex="0">
+            <span class="ctrl-icon">⏭</span>
+            <span class="ctrl-label">Siguiente</span>
+          </button>
+
+          <button class="player-ctrl-btn player-focusable" id="btn-player-mute" title="Silenciar / Activar sonido" tabindex="0">
+            <span class="ctrl-icon" id="icon-player-mute">🔊</span>
+            <span class="ctrl-label" id="label-player-mute">Sonido</span>
+          </button>
+        </div>
+
+        <div class="player-controls-right">
+          <div class="buffer-badge" id="player-buffer-info">
+            <span class="buffer-dot"></span>
+            <span id="buffer-text">Buffer: 0s</span>
+          </div>
+          <div class="player-hint-pill">Pulsa <strong>Atrás</strong> para salir</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/hls.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

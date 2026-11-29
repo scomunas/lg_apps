@@ -1,0 +1,7 @@
+# LG WebOS packaged builds
+*.ipk
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp

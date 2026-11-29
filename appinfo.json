@@ -1,0 +1,13 @@
+{
+  "id": "com.tdt.lledoner",
+  "version": "1.1.0",
+  "vendor": "Lledoner",
+  "type": "web",
+  "main": "index.html",
+  "title": "TDT Lledoner",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#008cff",
+  "resolution": "1920x1080",
+  "requiredACG": []
+}
