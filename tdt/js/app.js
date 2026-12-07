@@ -1,6 +1,9 @@
 // TDT Lledoner - Channel Browser & Buffered HLS Video Player
 
 const M3U_REMOTE_URL = 'https://www.tdtchannels.com/lists/tv.m3u';
+const JSON_REMOTE_URL = 'https://www.tdtchannels.com/lists/tv.json';
+const ATRESMEDIA_JSON_URL = 'https://raw.githubusercontent.com/scomunas/lg_apps/main/tdt/atresmedia.json';
+const ATRESMEDIA_LOCAL_FALLBACK = 'atresmedia.json';
 const M3U_LOCAL_FALLBACK = 'channels.m3u';
 const GRID_COLUMNS = 4;
 const DEVMODE_TOKEN = localStorage.getItem('lg_dev_token') || '90fe5a1bc20e3ed101e71123277b323ba03556eefca79db32b5d8ccca5558972';
@@ -8,17 +11,35 @@ const DEVMODE_TOKEN = localStorage.getItem('lg_dev_token') || '90fe5a1bc20e3ed10
 // =========================================
 // PLAYLIST STORAGE HELPERS
 // =========================================
-const DEFAULT_PLAYLIST = { id: 'default', name: 'TDT Channels (por defecto)', url: M3U_REMOTE_URL, isDefault: true };
+const DEFAULT_PLAYLIST = { id: 'default', name: 'TDT Channels M3U (por defecto)', url: M3U_REMOTE_URL, format: 'm3u', isDefault: true };
+const DEFAULT_JSON_PLAYLIST = { id: 'default_json', name: 'TDT Channels JSON (con enlaces web)', url: JSON_REMOTE_URL, format: 'json', isDefault: true };
+const DEFAULT_ATRESMEDIA_PLAYLIST = { id: 'default_atresmedia', name: 'Atresmedia Web (GitHub)', url: ATRESMEDIA_JSON_URL, format: 'json', isDefault: true };
+const DEFAULT_PLAYLISTS = [DEFAULT_PLAYLIST, DEFAULT_JSON_PLAYLIST, DEFAULT_ATRESMEDIA_PLAYLIST];
 
 function getPlaylists() {
   try {
     const stored = localStorage.getItem('tdt_playlists');
     if (stored) {
       const list = JSON.parse(stored);
-      if (Array.isArray(list) && list.length > 0) return list;
+      if (Array.isArray(list) && list.length > 0) {
+        // Ensure all default playlists exist when upgrading from older versions
+        const merged = [...list];
+        if (!merged.some(p => p.id === DEFAULT_PLAYLIST.id)) {
+          merged.unshift(DEFAULT_PLAYLIST);
+        }
+        if (!merged.some(p => p.id === DEFAULT_JSON_PLAYLIST.id)) {
+          const defIdx = merged.findIndex(p => p.id === DEFAULT_PLAYLIST.id);
+          merged.splice(defIdx + 1, 0, DEFAULT_JSON_PLAYLIST);
+        }
+        if (!merged.some(p => p.id === DEFAULT_ATRESMEDIA_PLAYLIST.id)) {
+          const jsonIdx = merged.findIndex(p => p.id === DEFAULT_JSON_PLAYLIST.id);
+          merged.splice(jsonIdx + 1, 0, DEFAULT_ATRESMEDIA_PLAYLIST);
+        }
+        return merged;
+      }
     }
   } catch (e) {}
-  return [DEFAULT_PLAYLIST];
+  return [...DEFAULT_PLAYLISTS];
 }
 
 function savePlaylists(list) {
@@ -116,10 +137,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnErrorBack = document.getElementById('btn-error-back');
 
   // App State
+  const FAVORITE_CATEGORY = 'Generalistas + Cataluña';
   let allChannels = [];
   let filteredChannels = [];
-  let currentCategory = 'Todos';
-  let categories = ['Todos'];
+  let currentCategory = FAVORITE_CATEGORY;
+  let categories = [FAVORITE_CATEGORY, 'Todos'];
   let currentFocusZone = 'grid'; // 'categories', 'grid', 'header'
   let searchQuery = '';
   let isSearchActive = false;
@@ -127,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let isDevModeModalOpen = false;
   let isConfigModalOpen = false;
   let configEditingId = null; // tracks which playlist is being edited inline
+  let playlistsChangedInConfig = false;
 
   // Player State
   let isPlayingMode = false;
@@ -302,6 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function openConfigModal() {
     isConfigModalOpen = true;
     configEditingId = null;
+    playlistsChangedInConfig = false;
     configNewName.value = '';
     configNewUrl.value = '';
     configModal.style.display = 'flex';
@@ -318,30 +342,36 @@ document.addEventListener('DOMContentLoaded', () => {
     isConfigModalOpen = false;
     configEditingId = null;
     configModal.style.display = 'none';
-    btnConfig.focus();
+    if (playlistsChangedInConfig) {
+      playlistsChangedInConfig = false;
+      loadChannels();
+    } else {
+      btnConfig.focus();
+    }
   }
 
   function renderConfigPlaylists() {
     configPlaylistList.innerHTML = '';
     const playlists = getPlaylists();
-    const activeId = getActivePlaylistId();
 
     playlists.forEach((pl) => {
-      const isActive = pl.id === activeId;
+      const isEnabled = pl.enabled !== false;
       const row = document.createElement('div');
-      row.className = `config-playlist-row${isActive ? ' active-playlist' : ''}`;
+      row.className = `config-playlist-row${isEnabled ? ' active-playlist' : ''}`;
       row.setAttribute('data-playlist-id', pl.id);
 
+      const isJson = pl.format === 'json' || /\.json(\?|$)/i.test(pl.url);
       row.innerHTML = `
         <div class="config-playlist-info">
           <div class="config-playlist-name">
-            ${isActive ? '<span class="config-playlist-active-star">★</span>' : ''}
+            ${isEnabled ? '<span class="config-playlist-active-star">✓</span>' : ''}
             ${escapeHtml(pl.name)}
+            <span class="config-playlist-type">${isJson ? 'JSON' : 'M3U'}</span>
           </div>
           <div class="config-playlist-url">${escapeHtml(pl.url)}</div>
         </div>
         <div class="config-row-actions">
-          ${!isActive ? `<button class="config-row-btn load-btn focusable" data-action="load" data-id="${pl.id}" tabindex="0">▶ Cargar</button>` : `<span class="config-row-btn" style="opacity:0.4;cursor:default;">Activa</span>`}
+          <button class="config-row-btn load-btn focusable" data-action="toggle" data-id="${pl.id}" tabindex="0">${isEnabled ? '✓ Activa' : '○ Inactiva'}</button>
           ${!pl.isDefault ? `<button class="config-row-btn edit-btn focusable" data-action="edit" data-id="${pl.id}" tabindex="0">✏ Editar</button>` : ''}
           ${!pl.isDefault ? `<button class="config-row-btn delete-btn focusable" data-action="delete" data-id="${pl.id}" tabindex="0">🗑 Borrar</button>` : ''}
         </div>
@@ -360,18 +390,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const idx = playlists.findIndex(p => p.id === id);
     if (idx === -1) return;
 
-    if (action === 'load') {
-      setActivePlaylistId(id);
-      closeConfigModal();
-      loadChannelsFromPlaylist(playlists[idx]);
+    if (action === 'toggle') {
+      const currentlyEnabled = playlists[idx].enabled !== false;
+      const enabledCount = playlists.filter(p => p.enabled !== false).length;
+      if (currentlyEnabled && enabledCount <= 1) return; // keep at least one active
+      playlists[idx].enabled = !currentlyEnabled;
+      savePlaylists(playlists);
+      playlistsChangedInConfig = true;
+      renderConfigPlaylists();
+      setTimeout(() => {
+        const btn = configPlaylistList.querySelector(`[data-action="toggle"][data-id="${id}"]`);
+        if (btn) btn.focus();
+      }, 40);
     } else if (action === 'delete') {
       if (playlists[idx].isDefault) return;
       playlists.splice(idx, 1);
-      // If deleted was active, switch to default
-      if (getActivePlaylistId() === id) {
-        setActivePlaylistId('default');
-      }
       savePlaylists(playlists);
+      playlistsChangedInConfig = true;
       renderConfigPlaylists();
       // Focus first available button
       setTimeout(() => {
@@ -402,6 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
         playlists[idx].name = name;
         playlists[idx].url = url;
         savePlaylists(playlists);
+        playlistsChangedInConfig = true;
         configEditingId = null;
         configNewName.value = '';
         configNewUrl.value = '';
@@ -409,12 +445,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else {
       const newId = 'pl_' + Date.now();
-      playlists.push({ id: newId, name, url, isDefault: false });
+      playlists.push({ id: newId, name, url, enabled: true, isDefault: false });
       savePlaylists(playlists);
+      playlistsChangedInConfig = true;
       configNewName.value = '';
       configNewUrl.value = '';
       renderConfigPlaylists();
-      // Focus the new row's load button
+      // Focus the new row's toggle button
       setTimeout(() => {
         const rows = configPlaylistList.querySelectorAll('.config-playlist-row');
         const lastRow = rows[rows.length - 1];
@@ -435,50 +472,159 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnConfigAdd) btnConfigAdd.addEventListener('click', addOrSavePlaylist);
 
   // =========================================
-  // 5. Load & Parse M3U
+  // 5. Load & Parse M3U / JSON (All Enabled Lists)
   // =========================================
-  async function loadChannels() {
-    const activePl = getActivePlaylist();
-    await loadChannelsFromPlaylist(activePl);
-  }
-
-  async function loadChannelsFromPlaylist(playlist) {
-    let m3uText = '';
-    showLoading(`Cargando "${playlist.name}"...`, 'Descargando lista de canales');
+  async function fetchPlaylistChannels(playlist) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
       const response = await fetch(playlist.url, { signal: controller.signal });
       clearTimeout(timeoutId);
-
       if (!response.ok) throw new Error(`HTTP error ${response.status}`);
-      m3uText = await response.text();
+
+      const rawText = await response.text();
+      const trimmed = rawText.trim();
+      const isJson = playlist.format === 'json' || trimmed.startsWith('{') || trimmed.startsWith('[');
       console.log('Loaded channels from:', playlist.url);
+      return isJson ? parseJSONPlaylist(trimmed) : parseM3U(rawText);
     } catch (err) {
-      console.warn('Remote fetch failed or timed out, loading bundled local fallback:', err);
+      clearTimeout(timeoutId);
+      console.warn('Failed to fetch playlist:', playlist.url, err);
+      if (playlist.id === DEFAULT_ATRESMEDIA_PLAYLIST.id) {
+        try {
+          const localRes = await fetch(ATRESMEDIA_LOCAL_FALLBACK);
+          if (localRes.ok) {
+            return parseJSONPlaylist(await localRes.text());
+          }
+        } catch (localErr) {
+          console.warn('Failed to load local Atresmedia fallback:', localErr);
+        }
+      }
+      return [];
+    }
+  }
+
+  function mergeChannelLists(lists) {
+    const mergedMap = new Map();
+    lists.forEach(channels => {
+      channels.forEach(ch => {
+        const key = `${(ch.group || 'General').trim()}_${(ch.name || '').trim().toLowerCase()}`;
+        if (mergedMap.has(key)) {
+          const existing = mergedMap.get(key);
+          (ch.urls || []).forEach(u => {
+            if (!existing.urls.includes(u)) existing.urls.push(u);
+          });
+          if (!existing.logo && ch.logo) existing.logo = ch.logo;
+          if (!existing.webUrl && ch.webUrl) existing.webUrl = ch.webUrl;
+        } else {
+          mergedMap.set(key, {
+            name: ch.name,
+            logo: ch.logo || '',
+            group: ch.group || 'General',
+            urls: [...(ch.urls || [])],
+            webUrl: ch.webUrl || ''
+          });
+        }
+      });
+    });
+    return Array.from(mergedMap.values());
+  }
+
+  async function loadChannels() {
+    const playlists = getPlaylists();
+    const enabled = playlists.filter(p => p.enabled !== false);
+    const targets = enabled.length > 0 ? enabled : playlists;
+
+    showLoading('Cargando listas...', `Descargando ${targets.length} lista(s) configurada(s)`);
+
+    const results = await Promise.all(targets.map(fetchPlaylistChannels));
+    let merged = mergeChannelLists(results);
+
+    if (merged.length === 0) {
+      console.warn('All remote playlists failed or returned 0 channels, loading bundled local fallback.');
       showLoading('Cargando canales TDT...', 'Cargando lista local de respaldo');
       try {
         const localRes = await fetch(M3U_LOCAL_FALLBACK);
-        m3uText = await localRes.text();
+        const localText = await localRes.text();
+        merged = parseM3U(localText);
       } catch (localErr) {
         console.error('Failed to load local fallback:', localErr);
       }
     }
 
-    if (!m3uText) {
-      showLoading('Error', 'No se pudo cargar la lista de canales.');
+    if (merged.length === 0) {
+      showLoading('Error', 'No se pudo cargar ninguna lista de canales.');
       return;
     }
 
-    allChannels = parseM3U(m3uText);
+    allChannels = merged;
     extractCategories();
     renderCategories();
-    filterAndRenderChannels('Todos');
+    filterAndRenderChannels(FAVORITE_CATEGORY);
 
     // Check dev mode session on launch
     checkDevModeSession(true);
+  }
+
+  function parseJSONPlaylist(text) {
+    const channelsMap = new Map();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      console.error('Invalid JSON playlist:', e);
+      return [];
+    }
+
+    const addChannel = (name, group, logo, urls, webUrl) => {
+      const cleanName = (name || 'Canal').trim();
+      const cleanGroup = (group || 'General').trim();
+      const cleanLogo = (logo || '').trim();
+      const cleanWeb = (webUrl || '').trim();
+      const cleanUrls = (urls || []).filter(Boolean);
+      if (cleanUrls.length === 0 && !cleanWeb) return;
+
+      const key = `${cleanGroup}_${cleanName.toLowerCase()}`;
+      if (channelsMap.has(key)) {
+        const existing = channelsMap.get(key);
+        cleanUrls.forEach(u => {
+          if (!existing.urls.includes(u)) existing.urls.push(u);
+        });
+        if (!existing.webUrl && cleanWeb) existing.webUrl = cleanWeb;
+      } else {
+        channelsMap.set(key, {
+          name: cleanName,
+          logo: cleanLogo,
+          group: cleanGroup,
+          urls: cleanUrls,
+          webUrl: cleanWeb
+        });
+      }
+    };
+
+    if (data && Array.isArray(data.countries)) {
+      data.countries.forEach(country => {
+        (country.ambits || []).forEach(ambit => {
+          const group = ambit.name || 'General';
+          (ambit.channels || []).forEach(ch => {
+            const urls = (ch.options || [])
+              .filter(o => o && o.url && (!o.format || o.format === 'm3u8' || o.format === 'mp4'))
+              .map(o => o.url.trim());
+            addChannel(ch.name, group, ch.logo, urls, ch.web);
+          });
+        });
+      });
+    } else {
+      const list = Array.isArray(data) ? data : (Array.isArray(data && data.channels) ? data.channels : []);
+      list.forEach(ch => {
+        if (!ch) return;
+        const urls = Array.isArray(ch.urls) ? ch.urls : (ch.url ? [ch.url] : []);
+        addChannel(ch.name, ch.group, ch.logo, urls, ch.web || ch.webUrl);
+      });
+    }
+
+    return Array.from(channelsMap.values());
   }
 
   function parseM3U(text) {
@@ -530,11 +676,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (c.group) groupSet.add(c.group);
     });
 
-    const priority = ['Generalistas', 'Informativos', 'Deportes', 'Autonómicos', 'Infantiles'];
+    const priority = ['Generalistas', 'Cataluña', 'Informativos', 'Deportivos', 'Autonómicos', 'Infantiles'];
     const otherGroups = Array.from(groupSet).filter(g => !priority.includes(g)).sort();
     const ordered = priority.filter(g => groupSet.has(g)).concat(otherGroups);
 
-    categories = ['Todos', ...ordered];
+    categories = [FAVORITE_CATEGORY, 'Todos', ...ordered];
   }
 
   // =========================================
@@ -595,7 +741,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    if (category === 'Todos') {
+    if (category === FAVORITE_CATEGORY) {
+      filteredChannels = allChannels.filter(c => c.group === 'Generalistas' || c.group === 'Cataluña');
+    } else if (category === 'Todos') {
       filteredChannels = allChannels;
     } else {
       filteredChannels = allChannels.filter(c => c.group === category);
@@ -633,18 +781,22 @@ document.addEventListener('DOMContentLoaded', () => {
       card.setAttribute('data-index', idx);
 
       const monogram = channel.name.substring(0, 3).toUpperCase();
+      const isWebOnly = (!channel.urls || channel.urls.length === 0) && !!channel.webUrl;
 
       card.innerHTML = `
         <div class="channel-logo-wrap">
           ${channel.logo 
-            ? `<img class="channel-logo" src="${channel.logo}" alt="${channel.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+            ? `<img class="channel-logo" src="${channel.logo}" alt="${escapeHtml(channel.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
                  <span class="channel-logo-placeholder" style="display:none;">${monogram}</span>`
               : `<span class="channel-logo-placeholder">${monogram}</span>`
             }
         </div>
         <div class="channel-info">
-          <div class="channel-name">${channel.name}</div>
-          <div class="channel-group-tag">${channel.group}</div>
+          <div class="channel-name">${escapeHtml(channel.name)}</div>
+          <div class="channel-group-row">
+            <div class="channel-group-tag">${escapeHtml(channel.group)}</div>
+            ${isWebOnly ? '<span class="channel-web-badge">WEB</span>' : ''}
+          </div>
         </div>
       `;
 
@@ -666,8 +818,38 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================
   // 9. VIDEO PLAYER & BUFFERED HLS CONTROLLER
   // =========================================
+  function openInLGBrowser(url) {
+    if (window.webOS && window.webOS.service && window.webOS.service.request) {
+      window.webOS.service.request('luna://com.webos.applicationManager', {
+        method: 'launch',
+        parameters: { id: 'com.webos.app.browser', params: { target: url } },
+        onFailure: () => window.open(url, '_blank')
+      });
+      return;
+    }
+    if (window.PalmServiceBridge) {
+      try {
+        const bridge = new PalmServiceBridge();
+        bridge.call(
+          'luna://com.webos.applicationManager/launch',
+          JSON.stringify({ id: 'com.webos.app.browser', params: { target: url } })
+        );
+        return;
+      } catch (e) {
+        console.warn('PalmServiceBridge launch failed:', e);
+      }
+    }
+    window.open(url, '_blank');
+  }
+
   function openChannelPlayer(channelIndex) {
     if (channelIndex < 0 || channelIndex >= filteredChannels.length) return;
+
+    const channel = filteredChannels[channelIndex];
+    if ((!channel.urls || channel.urls.length === 0) && channel.webUrl) {
+      openInLGBrowser(channel.webUrl);
+      return;
+    }
 
     currentChannelIndex = channelIndex;
     currentUrlIndex = 0;
@@ -680,7 +862,6 @@ document.addEventListener('DOMContentLoaded', () => {
     appView.style.display = 'none';
     playerView.style.display = 'block';
 
-    const channel = filteredChannels[currentChannelIndex];
     playerChannelName.textContent = channel.name;
     playerCategory.textContent = channel.group;
 
@@ -942,20 +1123,22 @@ document.addEventListener('DOMContentLoaded', () => {
     resetControlsTimer();
   });
 
-  btnPlayerPrev.addEventListener('click', () => {
-    if (currentChannelIndex > 0) {
-      openChannelPlayer(currentChannelIndex - 1);
-    } else {
-      openChannelPlayer(filteredChannels.length - 1);
+  function findAdjacentStreamIndex(step) {
+    const len = filteredChannels.length;
+    for (let offset = 1; offset <= len; offset++) {
+      const idx = (currentChannelIndex + step * offset + len) % len;
+      const ch = filteredChannels[idx];
+      if (ch && ch.urls && ch.urls.length > 0) return idx;
     }
+    return currentChannelIndex;
+  }
+
+  btnPlayerPrev.addEventListener('click', () => {
+    openChannelPlayer(findAdjacentStreamIndex(-1));
   });
 
   btnPlayerNext.addEventListener('click', () => {
-    if (currentChannelIndex < filteredChannels.length - 1) {
-      openChannelPlayer(currentChannelIndex + 1);
-    } else {
-      openChannelPlayer(0);
-    }
+    openChannelPlayer(findAdjacentStreamIndex(1));
   });
 
   btnPlayerMute.addEventListener('click', () => {
@@ -1036,10 +1219,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      if (searchQuery !== '' || currentCategory !== 'Todos') {
+      if (searchQuery !== '' || currentCategory !== FAVORITE_CATEGORY) {
         searchQuery = '';
         searchInput.value = '';
-        filterAndRenderChannels('Todos');
+        filterAndRenderChannels(FAVORITE_CATEGORY);
         const allPill = categoriesBarEl.querySelector('[data-category="Todos"]');
         if (allPill) allPill.focus();
       } else {

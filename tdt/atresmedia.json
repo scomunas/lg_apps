@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Antena 3",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/antena3/"
+  },
+  {
+    "name": "laSexta",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/lasexta/"
+  },
+  {
+    "name": "Neox",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/neox/"
+  },
+  {
+    "name": "Nova",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/nova/"
+  },
+  {
+    "name": "Mega",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/mega/"
+  },
+  {
+    "name": "Atreseries",
+    "group": "Generalistas",
+    "logo": "",
+    "web": "https://www.atresplayer.com/directos/atreseries/"
+  }
+]

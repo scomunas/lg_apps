@@ -337,6 +337,17 @@ body {
   gap: 10px;
 }
 
+.config-playlist-type {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 212, 255, 0.16);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  letter-spacing: 0.6px;
+}
+
 .config-playlist-active-star {
   color: var(--accent-cyan);
   font-size: 22px;
@@ -836,12 +847,30 @@ body {
   letter-spacing: -0.2px;
 }
 
+.channel-group-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .channel-group-tag {
   font-size: 17px;
   font-weight: 500;
   color: var(--accent-cyan);
   text-transform: uppercase;
   letter-spacing: 0.8px;
+}
+
+.channel-web-badge {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 193, 7, 0.18);
+  color: #ffd54f;
+  border: 1px solid rgba(255, 193, 7, 0.45);
+  letter-spacing: 0.6px;
 }
 
 .channel-card:focus,
